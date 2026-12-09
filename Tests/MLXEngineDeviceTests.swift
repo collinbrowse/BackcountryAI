@@ -53,12 +53,13 @@ struct MLXEngineDeviceTests {
         let first: [LLMMessage] = [.system(instructions), .user("What color is snow?")]
         let second: [LLMMessage] = [.system(instructions), .user("What color is grass?")]
         let config = GenerationConfig(temperature: 0, maxTokens: 20)
-        _ = try await engine.answer(first, config: config) { _ in }
+        let firstStats = try await engine.answer(first, config: config) { _ in }
         var reused = "", fresh = ""
         let stats = try await engine.answer(second, config: config) { reused = $0 }
         var off = config
         off.reusesPromptPrefix = false
         let freshStats = try await engine.answer(second, config: off) { fresh = $0 }
+        #expect(firstStats.reusedPromptTokens == 0)
         #expect(stats.reusedPromptTokens > 64)
         #expect(stats.promptTokens == freshStats.promptTokens)
         #expect(freshStats.reusedPromptTokens == 0)
@@ -223,6 +224,20 @@ struct ShippedModelBenchmark {
             totals.max() ?? 0, Int(median(all.map { Double($0.promptTokens) })),
             Int(median(all.map { Double($0.answerTokens) })), Double(peak) / 1e9,
             Double(lowest) / 1e9, ThermalPolicy.name(ProcessInfo.processInfo.thermalState)))
+        // The same questions reading the whole prompt each time, for comparison with the run above, which
+        // reused the instructions after the first answer. Run second, so a warmer phone counts against it.
+        var whole = GenerationConfig.answers
+        whole.reusesPromptPrefix = false
+        var wholeStats: [LLMStats] = []
+        for question in Self.questions {
+            wholeStats.append(try await better.engine.answer(
+                [.system(Retrieval.instructions(for: better.engine.stepHabit)), .user(Self.prompt(for: question))],
+                config: whole) { _ in })
+        }
+        LLMLog.note(String(
+            format: "benchmark %@ prompt reuse: median first token %.2f s reusing %d tokens, %.2f s reading all",
+            BetterModel.displayName, median(all.map(\.secondsToFirstToken)),
+            Int(median(all.map { Double($0.reusedPromptTokens) })), median(wholeStats.map(\.secondsToFirstToken))))
         // The ship criteria: memory stays well clear of the limit, and answers start quickly.
         #expect(lowest > 500_000_000)
         #expect(median(all.map(\.secondsToFirstToken)) < 5)
