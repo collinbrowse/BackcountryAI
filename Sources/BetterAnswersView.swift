@@ -90,13 +90,13 @@ struct BetterAnswersCard: View {
                     Label(message, systemImage: "exclamationmark.circle.fill")
                         .font(.footnote).foregroundStyle(Theme.danger)
                     Button { better.download() } label: { Label("Try again", systemImage: "arrow.clockwise") }
-                        .buttonStyle(SecondaryButtonStyle())
+                        .buttonStyle(PrimaryButtonStyle())
                 }
                 .transition(.opacity)
             case .idle:
                 VStack(spacing: 8) {
                     Button { better.download() } label: { Label("Download better answers", systemImage: "arrow.down") }
-                        .buttonStyle(SecondaryButtonStyle())
+                        .buttonStyle(PrimaryButtonStyle())
                         .disabled(!BetterModel.isSupported)
                     Text(BetterModel.isSupported
                          ? "Use Wi-Fi. Needs about \(gb(better.downloadBytes + BetterModel.unpackedBytes)) free while it installs."
