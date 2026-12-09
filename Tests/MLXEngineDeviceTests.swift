@@ -44,6 +44,27 @@ struct MLXEngineDeviceTests {
         #expect(stats.secondsToFirstToken > 0 && stats.tokensPerSecond > 0)
     }
 
+    /// The second answer starts from the state saved after the instructions. Its words can differ a little from
+    /// reading the whole prompt again (the arithmetic is grouped differently, which can tip a near-tie between two
+    /// tokens), so only the counts are compared.
+    @Test func reusesTheInstructionsBetweenAnswers() async throws {
+        try await engine.load()
+        let instructions = "You are a field guide. " + String(repeating: "Answer in one short sentence. ", count: 20)
+        let first: [LLMMessage] = [.system(instructions), .user("What color is snow?")]
+        let second: [LLMMessage] = [.system(instructions), .user("What color is grass?")]
+        let config = GenerationConfig(temperature: 0, maxTokens: 20)
+        _ = try await engine.answer(first, config: config) { _ in }
+        var reused = "", fresh = ""
+        let stats = try await engine.answer(second, config: config) { reused = $0 }
+        var off = config
+        off.reusesPromptPrefix = false
+        let freshStats = try await engine.answer(second, config: off) { fresh = $0 }
+        #expect(stats.reusedPromptTokens > 64)
+        #expect(stats.promptTokens == freshStats.promptTokens)
+        #expect(freshStats.reusedPromptTokens == 0)
+        #expect(!reused.isEmpty && !fresh.isEmpty)
+    }
+
     @Test func countsTokensWithTheChatTemplate() async throws {
         try await engine.load()
         let short = try #require(await engine.tokenCount([.user("Hi")]))

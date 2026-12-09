@@ -301,3 +301,38 @@ struct ModelCatalogTests {
         }
     }
 }
+
+struct PromptPrefixTests {
+    private let instructions = Array(0..<100)
+    private func prompt(_ rest: [Int]) -> [Int] { instructions + rest }
+
+    @Test func savesTheInstructionsTheFirstTime() {
+        #expect(PromptPrefix.plan(prompt: prompt([500, 501]), saved: nil, boundary: 100) == .save(count: 100))
+    }
+
+    @Test func reusesThemForAPromptThatStartsTheSameWay() {
+        #expect(PromptPrefix.plan(prompt: prompt([600, 601, 602]), saved: instructions, boundary: 100)
+                == .reuse(count: 100))
+    }
+
+    @Test func savesAgainWhenTheInstructionsChanged() {
+        // An emergency changes a line of the instructions: the saved state no longer fits.
+        let changed = Array(0..<90) + Array(900..<910) + [500]
+        #expect(PromptPrefix.plan(prompt: changed, saved: instructions, boundary: 100) == .save(count: 100))
+    }
+
+    @Test func alwaysLeavesATokenToRead() {
+        #expect(PromptPrefix.plan(prompt: instructions, saved: instructions, boundary: 100) == .save(count: 99))
+    }
+
+    @Test func readsEverythingWhenTheSharedPartIsShort() {
+        #expect(PromptPrefix.plan(prompt: Array(0..<200), saved: nil, boundary: 10) == .readAll)
+        #expect(PromptPrefix.plan(prompt: Array(0..<200), saved: Array(0..<10), boundary: 10) == .readAll)
+    }
+
+    @Test func measuresTheSharedStart() {
+        #expect(PromptPrefix.sharedLength([1, 2, 3, 4], [1, 2, 9]) == 2)
+        #expect(PromptPrefix.sharedLength([1, 2], [1, 2, 3]) == 2)
+        #expect(PromptPrefix.sharedLength([], [1]) == 0)
+    }
+}

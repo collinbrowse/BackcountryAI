@@ -106,6 +106,14 @@ memory) does not fit. 12 GB iPhones are untested.
 - The model unloads, stopping any answer first, when the app leaves the foreground, on a memory warning and when
   the phone is critically hot. At a "serious" thermal state answers are capped at 400 tokens.
 - MLX holds the weights in memory whole; it does not memory-map them.
+- The model's state after the instructions is kept between answers (`PromptPrefix`, `SavedPrefix`, about
+  50–70 MB) and freed with the model, so each answer reads only the article excerpts and the question. On an
+  M1 Max with the real instructions, 454 of a 781-token prompt were reused and the first token came in 0.52 s
+  instead of 1.13 s. Qwen 3.5's linear-attention layers can't be rewound, so the saved state is only used when a
+  prompt starts with exactly its tokens; an emergency or a medicine question changes the instructions and saves
+  a new one. The wording can differ slightly from reading the whole prompt (a near-tie between two tokens).
+- 8-bit keys and values aren't used: only 8 of the model's 32 layers keep them (about 32 KB a token, 128 MB at
+  4,096 tokens), so it would save at most 64 MB, and mlx-swift-lm doesn't quantize the capped cache anyway.
 
 **Tests:** `MLXEngineDeviceTests` runs the real engine with Qwen3 0.6B (335 MB) and `ShippedModelBenchmark`
 measures the shipped model. Both need a connected iPhone and are skipped in the simulator and CI:
