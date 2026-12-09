@@ -128,7 +128,7 @@ Debug builds print the `[llm]` log lines; in other builds they are in Console un
 
 **Library › Better answers** offers it as an optional download on iPhones with 8 GB or more:
 
-- **Download better answers** gets the `answers` asset pack (2.3 GB). Then a **Faster / Better** switch chooses
+- **Download** on the Better answers card gets the `answers` asset pack (2.3 GB). Then a **Faster / Better** switch chooses
   which model writes Scout's answers; Better is on once the download finishes.
 - **How it works** holds the technical details: how the two models split the work, the measurements above, the
   model and its Apache 2.0 license, this iPhone's memory, and the benchmark (both models answer the 16 questions

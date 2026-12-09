@@ -28,12 +28,6 @@ struct BetterAnswersCard: View {
             }
             Text("Scout can write answers with a larger AI model that lives on this iPhone. It follows your situation more closely and gives more accurate, specific steps. It still works with no signal.")
                 .font(.subheadline).foregroundStyle(Theme.inkSoft)
-            HStack(spacing: 8) {
-                if !better.isDownloaded { chip("arrow.down.circle", "\(gb(better.downloadBytes)) download") }
-                chip("timer", "~10 s answers")
-                chip("battery.50percent", "More battery")
-            }
-            action
             NavigationLink { BetterAnswersDetailsView() } label: {
                 HStack {
                     Text("How it works")
@@ -45,6 +39,12 @@ struct BetterAnswersCard: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            HStack(spacing: 8) {
+                if !better.isDownloaded { chip("arrow.down.circle", "\(gb(better.downloadBytes)) download") }
+                chip("timer", "~10 s answers")
+                chip("battery.50percent", "More battery")
+            }
+            action
         }
         .card()
         .overlay {
@@ -95,8 +95,10 @@ struct BetterAnswersCard: View {
                 .transition(.opacity)
             case .idle:
                 VStack(spacing: 8) {
-                    Button { better.download() } label: { Label("Download better answers", systemImage: "arrow.down") }
+                    Button { better.download() } label: { Label("Download", systemImage: "arrow.down") }
                         .buttonStyle(PrimaryButtonStyle())
+                        // The library's pack card has a Download button too; VoiceOver says which this is.
+                        .accessibilityLabel("Download better answers")
                         .disabled(!BetterModel.isSupported)
                     Text(BetterModel.isSupported
                          ? "Use Wi-Fi. Needs about \(gb(better.downloadBytes + BetterModel.unpackedBytes)) free while it installs."
