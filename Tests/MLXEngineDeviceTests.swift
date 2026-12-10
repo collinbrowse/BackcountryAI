@@ -243,3 +243,47 @@ struct ShippedModelBenchmark {
         #expect(median(all.map(\.secondsToFirstToken)) < 5)
     }
 }
+
+/// The Xcode-build model download against the real Hugging Face, stopped partway and started again. Uses the
+/// 335 MB test model so it runs in a minute or two on Wi-Fi. Device only, like the rest of this file: it needs
+/// the network, which CI's simulator run shouldn't depend on.
+@Suite(.enabled(if: runningOnDevice, "needs the network; runs with the device tests"), .serialized)
+struct HubModelDownloadDeviceTests {
+    @Test(.timeLimit(.minutes(10))) func resumesARealDownloadAfterItStops() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "hub-device-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let hub = HubModelDownload(repo: "mlx-community/Qwen3-0.6B-4bit",
+                                   revision: "73e3e38d981303bc594367cd910ea6eb48349da8", root: root)
+        let reached = Flag()
+        let first = Task { try await hub.run { if $0 > 0.3 { reached.set() } } }
+        while !reached.isSet { try await Task.sleep(for: .milliseconds(100)) }
+        first.cancel()
+        await #expect(throws: CancellationError.self) { try await first.value }
+
+        let part = hub.folder.appending(path: "model.safetensors.part")
+        let kept = try #require(try FileManager.default.attributesOfItem(atPath: part.path)[.size] as? NSNumber).int64Value
+        #expect(kept > 50_000_000)
+
+        let fractions = Fractions()
+        let folder = try await hub.run { fractions.append($0) }
+        #expect(hub.isComplete)
+        // It started from what was kept, not from zero.
+        #expect((fractions.values.first ?? 0) > 0.25)
+        let weights = try FileManager.default.attributesOfItem(atPath: folder.appending(path: "model.safetensors").path)
+        #expect((weights[.size] as? NSNumber)?.int64Value == 335_450_584)
+    }
+}
+
+private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    var isSet: Bool { lock.withLock { value } }
+    func set() { lock.withLock { value = true } }
+}
+
+private final class Fractions: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _values: [Double] = []
+    var values: [Double] { lock.withLock { _values } }
+    func append(_ value: Double) { lock.withLock { _values.append(value) } }
+}

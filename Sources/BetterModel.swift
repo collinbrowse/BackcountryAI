@@ -50,6 +50,8 @@ final class BetterModel {
     private var downloadTask: Task<Void, Never>?
     private var progress: Progress?
     private nonisolated static var manager: AssetPackManager { .shared }
+    /// Xcode builds only: the same model from Hugging Face, until the pack is on App Store Connect.
+    static let hubDownload = HubModelDownload(repo: spec.hubID, revision: spec.revision)
 
     private init() {
         engine = MLXEngine(
@@ -61,10 +63,10 @@ final class BetterModel {
                 await MainActor.run {
                     if let folder = BetterModel.packFolder { return .folder(folder) }
                     #if DEBUG
-                    return .hub(BetterModel.modelID)  // not on App Store Connect yet: Xcode builds use Hugging Face
-                    #else
-                    return nil
+                    // Not on App Store Connect yet: Xcode builds download it from Hugging Face first (prepare()).
+                    if BetterModel.hubDownload.isComplete { return .folder(BetterModel.hubDownload.folder) }
                     #endif
+                    return nil
                 }
             },
             onDownloadProgress: { fraction in
@@ -129,7 +131,7 @@ final class BetterModel {
 
     private static var hubDownloaded: Bool {
         #if DEBUG
-        UserDefaults.standard.bool(forKey: "betterModel.downloaded")
+        hubDownload.isComplete
         #else
         false
         #endif
@@ -209,6 +211,14 @@ final class BetterModel {
     func cancelDownload() {
         progress?.cancel()
         downloadTask?.cancel()
+        // The Hugging Face download in Xcode builds runs as part of the load. What it has so far stays on disk.
+        if case .downloading = state, let loadTask {
+            loadTask.cancel()
+            cancelledLoad = loadTask
+            self.loadTask = nil
+            loadID += 1
+            state = isDownloaded ? .onDisk : .notDownloaded
+        }
     }
 
     private func downloadPack(checkSpace: Bool) async throws {
@@ -273,11 +283,26 @@ final class BetterModel {
             await unloadTask?.value  // an unload still in progress finishes first, or it would undo this load
             let result: State
             do {
+                if fromHub {
+                    Self.removeAbandonedDownloads()
+                    _ = try await Self.hubDownload.run { fraction in
+                        Task { @MainActor in
+                            guard id == BetterModel.shared.loadID, case .downloading(let shown) = BetterModel.shared.state,
+                                  fraction >= 1 || fraction - shown >= 0.002 else { return }
+                            BetterModel.shared.state = fraction >= 1 ? .loading : .downloading(fraction)
+                        }
+                    }
+                }
                 try await engine.load()
-                if folder == nil { UserDefaults.standard.set(true, forKey: "betterModel.downloaded") }
                 result = .ready
             } catch is CancellationError {  // unloaded while it was loading
                 result = isDownloaded ? .onDisk : .notDownloaded
+            } catch let error as HubModelDownload.DownloadError {
+                result = .failed("The download stopped (\(error.localizedDescription)). Try again: it picks up where it left off.")
+            } catch let error as URLError {
+                result = .failed("The download stopped (\(error.localizedDescription)). Try again on Wi-Fi: it picks up where it left off.")
+            } catch let error as LibraryStore.StoreError {
+                result = .failed(error.localizedDescription)
             } catch LLMError.notEnoughMemory {
                 // Not an error to show: Apple's model answers this one, and the next question tries again.
                 result = isDownloaded ? .onDisk : .notDownloaded
@@ -314,16 +339,27 @@ final class BetterModel {
         }
     }
 
+    /// Frees what the Hugging Face library's downloads left behind: its copy of the model (the app now keeps its own)
+    /// and the partial files of transfers that were interrupted, which it never picked up again.
+    private static func removeAbandonedDownloads() {
+        let files = FileManager.default
+        if let repo = Repo.ID(rawValue: modelID) {
+            try? files.removeItem(at: HubCache.default.repoDirectory(repo: repo, kind: .model))
+        }
+        let tmp = files.temporaryDirectory
+        for name in (try? files.contentsOfDirectory(atPath: tmp.path)) ?? [] where name.hasPrefix("CFNetworkDownload_") {
+            try? files.removeItem(at: tmp.appending(path: name))
+        }
+        UserDefaults.standard.removeObject(forKey: "betterModel.downloaded")
+    }
+
     /// Deletes the downloaded files and goes back to Apple's model.
     func delete() {
         unload()
         useForAnswers = false
-        let cache = HubCache.default
-        if let repo = Repo.ID(rawValue: Self.modelID) {
-            try? FileManager.default.removeItem(at: cache.repoDirectory(repo: repo, kind: .model))
-        }
-        UserDefaults.standard.set(false, forKey: "betterModel.downloaded")
+        Self.removeAbandonedDownloads()
         Task {
+            await Self.hubDownload.delete()
             if Self.isLocal {
                 try? await Self.manager.remove(assetPackWithID: Self.assetPackID)
             }
