@@ -309,6 +309,18 @@ struct InstructionsTests {
         #expect(Retrieval.instructions(for: .runsLong, stakes: .medical) == plain)
     }
 
+    // Without the date, Qwen told someone a 2025 snowmobile "does not exist yet" in December 2026.
+    @Test func theModelIsToldTodaysDateAndToBelieveWhatItDoesntKnow() {
+        let december = DateComponents(calendar: Calendar(identifier: .gregorian), timeZone: .current,
+                                      year: 2026, month: 12, day: 10, hour: 12).date!
+        for habit in [StepHabit.stopsEarly, .runsLong] {
+            let text = Retrieval.instructions(for: habit, today: december)
+            #expect(text.contains("Today is December 10, 2026. What you know stops at your training"))
+            #expect(text.contains("believe them and answer from what you know about similar ones"))
+            #expect(!text.contains("{today}"))
+        }
+    }
+
     @Test func bothShareEverythingElse() {
         for habit in [StepHabit.stopsEarly, .runsLong] {
             let text = Retrieval.instructions(for: habit)

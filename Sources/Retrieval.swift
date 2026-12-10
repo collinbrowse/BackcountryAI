@@ -632,12 +632,25 @@ enum Retrieval {
     ///     the model may give only what the excerpts state (`Stakes.care`). One it doesn't cover never gets here
     ///     (`declines`).
     static func instructions(for habit: StepHabit, emergency: Bool = false, followUp: Bool = false,
-                             stakes: Stakes = .ordinary) -> String {
+                             stakes: Stakes = .ordinary, today: Date = Date()) -> String {
         let whole = habit == .stopsEarly && (emergency || !followUp)
         let text = template.replacing("{steps}", with: whole ? completeProcedure : onlyWhatIsNeeded)
+            .replacing("{today}", with: dateLine(today))
             .replacing("{help}", with: emergency ? callForHelp : neverMentionHelp)
             .replacing("{care}", with: stakes.care.map { " " + $0 } ?? "")
         return whole ? text + "\n" + example : text
+    }
+
+    /// The date is the one fact a model can't know from training and the phone always has. Everything else
+    /// newer than its training is handled by the template's rule to believe the person, not by adding facts.
+    /// Only the date changes, so the saved prompt prefix (`PromptPrefix`) is rebuilt at most once a day.
+    static func dateLine(_ today: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .current
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "MMMM d, yyyy"
+        return "Today is \(formatter.string(from: today))."
     }
 
     private static let neverMentionHelp = """
@@ -686,6 +699,9 @@ enum Retrieval {
     (amounts, times, sizes, what to look for). Stop after the last step: no closing note, summary or disclaimer.
     If you don't know a specific fact (a model's oil type, a dose, whether a plant is edible), say so in one \
     sentence instead of making it up.{care} Don't list things you don't know about their situation.
+    {today} What you know stops at your training, and the world has moved on since. When the person names \
+    something you don't recognize (a model year, product, place or rule), believe them and answer from what you \
+    know about similar ones. Never tell them it doesn't exist.
     You have no internet: no live weather, forecasts, news, maps or locations. If they ask for those, say so in one \
     sentence, give what general guidance fits, and suggest saving a forecast or map (a screenshot or PDF) to Your \
     documents in the Offline library before they lose signal, so you can read it later.
