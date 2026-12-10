@@ -20,6 +20,7 @@ struct ChatView: View {
     @State private var sent = 0
     @State private var scroll = ScrollOffset()
     @State private var voice = VoiceInput.shared
+    @State private var speech = SpeechOutput.shared
     @FocusState private var focused: Bool
 
     @AppStorage(Readiness.askedKey) private var asked = false
@@ -93,6 +94,11 @@ struct ChatView: View {
         // Their words appear in the field as they speak.
         .onChange(of: voice.text) { _, said in if voice.isActive { draft = said } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { voice.cancel() } }
+        // Answers to questions asked by voice are read aloud as they're written (SpeechOutput).
+        .onChange(of: assistant.messages.last) { readAloud() }
+        .onChange(of: assistant.isBusy) { readAloud() }
+        .onChange(of: assistant.conversationID) { speech.stop() }
+        .onChange(of: scenePhase) { _, phase in if phase == .background { speech.stop() } }
         .sensoryFeedback(.start, trigger: voice.state == .listening) { _, on in on }
         .onChange(of: router.pending, initial: true) {
             if let q = router.pending {
@@ -377,7 +383,7 @@ struct ChatView: View {
                 .accessibilityLabel(voice.state == .listening ? "Send now" : "Cancel voice input")
                 .transition(.scale.combined(with: .opacity))
             } else if assistant.isBusy {
-                Button { assistant.stop() } label: {
+                Button { assistant.stop(); speech.stop() } label: {
                     Image(systemName: "stop.fill").font(.headline).foregroundStyle(.white)
                         .frame(width: 48, height: 48).background(Theme.ink, in: .circle)
                 }
@@ -447,19 +453,29 @@ struct ChatView: View {
         guard !assistant.isBusy else { return }
         focused = false
         draft = ""
-        voice.start { said in send(said) }
+        // Stop reading first: the microphone needs the audio session, and they're talking now.
+        speech.stop()
+        voice.start { said in send(said, aloud: true) }
+    }
+
+    private func readAloud() {
+        guard let last = assistant.messages.last, last.role == .assistant else { return }
+        speech.update(last, finished: !assistant.isBusy)
     }
 
     // MARK: Actions
 
-    private func send(_ question: String, fresh: Bool = false) {
+    /// `aloud`: they asked by voice, so the answer is read to them as it's written.
+    private func send(_ question: String, fresh: Bool = false, aloud: Bool = false) {
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty, !assistant.isBusy else { return }
         focused = false
         draft = ""
         peek = []
         sent += 1
+        speech.stop()
         if fresh { assistant.startNew(q, library: store.library) } else { assistant.ask(q, library: store.library) }
+        if aloud, let answer = assistant.messages.last, answer.role == .assistant { speech.follow(answer.id) }
     }
 
     private func newChat() {
