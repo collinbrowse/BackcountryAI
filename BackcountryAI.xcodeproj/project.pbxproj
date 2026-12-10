@@ -28,6 +28,7 @@
 		40F4CFD07E4C6C6F5C8BE563 /* HuggingFace in Frameworks */ = {isa = PBXBuildFile; productRef = 171CEF4A01749CD4AB4A4597 /* HuggingFace */; };
 		410BD72D76B4CF96608A1A9F /* ModelCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 434F920B077D092A3A98BFA6 /* ModelCatalog.swift */; };
 		4173B82BDB5298A953A26762 /* MyDocumentsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28226CA2C5F7E6BB53EDD03D /* MyDocumentsTests.swift */; };
+		420A1AC78062FAFF0A166952 /* VoiceInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = A86F622672FADC48E4D0A3B8 /* VoiceInput.swift */; };
 		453588C75846AD6645661CB7 /* MLX in Frameworks */ = {isa = PBXBuildFile; productRef = 701D41315969D6F9DE6CEDC8 /* MLX */; };
 		482250C2E41E007B18C48EC5 /* FieldModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51A0B4E97B0DC6AC3F5BB00 /* FieldModeTests.swift */; };
 		4B14C9E58729254F1BAB775A /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = A51680D63EB6F5DF9B7D1501 /* MLXLLM */; };
@@ -53,6 +54,7 @@
 		67020BBE84CD641DF0C15832 /* Embed.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAE552B867ADC73FD7ED14CD /* Embed.swift */; };
 		67BDC5324426D2F040945D3E /* CardMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7FE2982A5459FB343485014 /* CardMatcher.swift */; };
 		67D73D386C45A0A7DB631950 /* Urgency.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD536E13393CEC6AF9F114A8 /* Urgency.swift */; };
+		68893D3FB69C18FFFB4F986B /* VoiceInputTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF6E1059532F08C353F63CF5 /* VoiceInputTests.swift */; };
 		6A5D009FE54A8200AC9D63FD /* FoundationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E1767F8E6AF723DD79F8410 /* FoundationEngine.swift */; };
 		6B2E28E16C09B782DEEC9D8F /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = B933F38DF4B7FDC054885480 /* Tokenizers */; };
 		6B8769774F7F9F5A1C8EFCFD /* DownloadActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D2E5C7201C96CE6EF56ACE /* DownloadActivity.swift */; };
@@ -218,6 +220,7 @@
 		A51A0B4E97B0DC6AC3F5BB00 /* FieldModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldModeTests.swift; sourceTree = "<group>"; };
 		A7C38A1055E1D6375CFDA5D1 /* Readiness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Readiness.swift; sourceTree = "<group>"; };
 		A7FE2982A5459FB343485014 /* CardMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardMatcher.swift; sourceTree = "<group>"; };
+		A86F622672FADC48E4D0A3B8 /* VoiceInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceInput.swift; sourceTree = "<group>"; };
 		A8F8A6F2AC1382277325D176 /* DocumentReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentReader.swift; sourceTree = "<group>"; };
 		AAF4905B9A3EBCF719428534 /* Onboarding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Onboarding.swift; sourceTree = "<group>"; };
 		AC9205C2A0C2BC6F282A7A21 /* DownloaderExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloaderExtension.swift; sourceTree = "<group>"; };
@@ -235,6 +238,7 @@
 		CAD88F9F6682F14F7CFC161F /* BetterAnswersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BetterAnswersView.swift; sourceTree = "<group>"; };
 		CC1F5E1A60D2FF802D01E85F /* FieldCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldCards.swift; sourceTree = "<group>"; };
 		CD536E13393CEC6AF9F114A8 /* Urgency.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Urgency.swift; sourceTree = "<group>"; };
+		CF6E1059532F08C353F63CF5 /* VoiceInputTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceInputTests.swift; sourceTree = "<group>"; };
 		D06459A89039CDAB71FBF0E3 /* MLXEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MLXEngine.swift; sourceTree = "<group>"; };
 		D4562282DE9D7DA183AD0A16 /* Check.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Check.swift; sourceTree = "<group>"; };
 		D45A62A7AD51C7B3A544297A /* ChatHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHistoryView.swift; sourceTree = "<group>"; };
@@ -299,6 +303,7 @@
 				2596B2C4B8B35997159A3828 /* SmallTalkTests.swift */,
 				9694C306EB644C7E49C829BB /* StakesTests.swift */,
 				FE27F1E117DAD1C471B65ED0 /* UrgencyTests.swift */,
+				CF6E1059532F08C353F63CF5 /* VoiceInputTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -434,6 +439,7 @@
 				33402F18AAC47699E4874BF3 /* Theme.swift */,
 				2242DE11CF60CEAFC08F5AAF /* Topics.swift */,
 				CD536E13393CEC6AF9F114A8 /* Urgency.swift */,
+				A86F622672FADC48E4D0A3B8 /* VoiceInput.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -684,6 +690,7 @@
 				7B8AFC664D26FE0D76CD00F9 /* SmallTalkTests.swift in Sources */,
 				AE625DAB6A47D88D33D958FB /* StakesTests.swift in Sources */,
 				59975BBA6D8C41480AC2080E /* UrgencyTests.swift in Sources */,
+				68893D3FB69C18FFFB4F986B /* VoiceInputTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -740,6 +747,7 @@
 				FB54A705D3A27C3BE8C311E2 /* Theme.swift in Sources */,
 				BBFB3869513556DB4842C01A /* Topics.swift in Sources */,
 				63809BB645BABF146584B525 /* Urgency.swift in Sources */,
+				420A1AC78062FAFF0A166952 /* VoiceInput.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -994,6 +1002,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = BackcountryAI;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Scout listens when you tap the microphone, so you can ask a question by voice. It's turned into text on this iPhone and never leaves it.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Your spoken question is turned into text on this iPhone, with no connection needed. Nothing is sent anywhere.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1170,6 +1180,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "BC-AI Dev";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Scout listens when you tap the microphone, so you can ask a question by voice. It's turned into text on this iPhone and never leaves it.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Your spoken question is turned into text on this iPhone, with no connection needed. Nothing is sent anywhere.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
