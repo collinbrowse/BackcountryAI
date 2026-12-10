@@ -21,6 +21,7 @@ struct AssistantTurn: View {
     let isLive: Bool
     var open: (Passage) -> Void
     @Environment(LibraryStore.self) private var store
+    @State private var speech = SpeechOutput.shared
 
     private var mood: Scout.Mood {
         if message.status != nil { return .thinking }
@@ -116,12 +117,30 @@ struct AssistantTurn: View {
                 Label(String(format: "%.0fs", b.seconds), systemImage: "timer")
                     .accessibilityLabel(String(format: "Took %.0f seconds", b.seconds))
             }
+            speakerButton
         }
         .labelStyle(.titleAndIcon)
         .font(.footnote.weight(.semibold))
         .foregroundStyle(Theme.inkSoft)
         .buttonStyle(.plain)
         .padding(.top, 2)
+    }
+}
+
+extension AssistantTurn {
+    /// Reads this answer aloud, or stops it. Big enough to hit with gloves on.
+    var speakerButton: some View {
+        let on = speech.isReading(message.id)
+        return Button { speech.toggle(message) } label: {
+            Image(systemName: on ? "stop.circle.fill" : "speaker.wave.2.fill")
+                .font(.body)
+                .foregroundStyle(on ? Theme.accentDeep : Theme.inkSoft)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 44, height: 32)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel(on ? "Stop reading" : "Read aloud")
+        .accessibilityIdentifier("answer.speak")
     }
 }
 

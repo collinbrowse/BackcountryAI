@@ -83,6 +83,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: BackcountryAI
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Scout listens when you tap the microphone, so you can ask a question by voice. It's turned into text on this iPhone and never leaves it."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Your spoken question is turned into text on this iPhone, with no connection needed. Nothing is sent anywhere."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
