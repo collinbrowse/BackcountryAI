@@ -106,6 +106,16 @@ memory) does not fit. 12 GB iPhones are untested.
 - The model unloads, stopping any answer first, when the app leaves the foreground, on a memory warning and when
   the phone is critically hot. At a "serious" thermal state answers are capped at 400 tokens.
 - MLX holds the weights in memory whole; it does not memory-map them.
+- The model's state after the instructions is kept between answers (`PromptPrefix`, `SavedPrefix`, about
+  50–70 MB) and freed with the model, so each answer reads only the article excerpts and the question. On an
+  iPhone 17 (2026-12-09, `ShippedModelBenchmark`, six questions each way), 454 of a ~1,250-token prompt were
+  reused and the median first token came in **1.91 s instead of 3.10 s**; peak app memory 3.58 GB, lowest free
+  2.86 GB, writing speed unchanged at about 22.5 tokens/s. (The run without reuse went second and its last two
+  answers ran a little slower, about 3.8 s to the first token, as the phone warmed.) Qwen 3.5's linear-attention layers can't be rewound, so the saved state is only used when a
+  prompt starts with exactly its tokens; an emergency or a medicine question changes the instructions and saves
+  a new one. The wording can differ slightly from reading the whole prompt (a near-tie between two tokens).
+- 8-bit keys and values aren't used: only 8 of the model's 32 layers keep them (about 32 KB a token, 128 MB at
+  4,096 tokens), so it would save at most 64 MB, and mlx-swift-lm doesn't quantize the capped cache anyway.
 
 **Tests:** `MLXEngineDeviceTests` runs the real engine with Qwen3 0.6B (335 MB) and `ShippedModelBenchmark`
 measures the shipped model. Both need a connected iPhone and are skipped in the simulator and CI:
@@ -120,7 +130,7 @@ Debug builds print the `[llm]` log lines; in other builds they are in Console un
 
 **Library › Better answers** offers it as an optional download on iPhones with 8 GB or more:
 
-- **Download better answers** gets the `answers` asset pack (2.3 GB). Then a **Faster / Better** switch chooses
+- **Download** on the Better answers card gets the `answers` asset pack (2.3 GB). Then a **Faster / Better** switch chooses
   which model writes Scout's answers; Better is on once the download finishes.
 - **How it works** holds the technical details: how the two models split the work, the measurements above, the
   model and its Apache 2.0 license, this iPhone's memory, and the benchmark (both models answer the 16 questions

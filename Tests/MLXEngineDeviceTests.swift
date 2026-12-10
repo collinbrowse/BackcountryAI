@@ -44,6 +44,28 @@ struct MLXEngineDeviceTests {
         #expect(stats.secondsToFirstToken > 0 && stats.tokensPerSecond > 0)
     }
 
+    /// The second answer starts from the state saved after the instructions. Its words can differ a little from
+    /// reading the whole prompt again (the arithmetic is grouped differently, which can tip a near-tie between two
+    /// tokens), so only the counts are compared.
+    @Test func reusesTheInstructionsBetweenAnswers() async throws {
+        try await engine.load()
+        let instructions = "You are a field guide. " + String(repeating: "Answer in one short sentence. ", count: 20)
+        let first: [LLMMessage] = [.system(instructions), .user("What color is snow?")]
+        let second: [LLMMessage] = [.system(instructions), .user("What color is grass?")]
+        let config = GenerationConfig(temperature: 0, maxTokens: 20)
+        let firstStats = try await engine.answer(first, config: config) { _ in }
+        var reused = "", fresh = ""
+        let stats = try await engine.answer(second, config: config) { reused = $0 }
+        var off = config
+        off.reusesPromptPrefix = false
+        let freshStats = try await engine.answer(second, config: off) { fresh = $0 }
+        #expect(firstStats.reusedPromptTokens == 0)
+        #expect(stats.reusedPromptTokens > 64)
+        #expect(stats.promptTokens == freshStats.promptTokens)
+        #expect(freshStats.reusedPromptTokens == 0)
+        #expect(!reused.isEmpty && !fresh.isEmpty)
+    }
+
     @Test func countsTokensWithTheChatTemplate() async throws {
         try await engine.load()
         let short = try #require(await engine.tokenCount([.user("Hi")]))
@@ -202,8 +224,66 @@ struct ShippedModelBenchmark {
             totals.max() ?? 0, Int(median(all.map { Double($0.promptTokens) })),
             Int(median(all.map { Double($0.answerTokens) })), Double(peak) / 1e9,
             Double(lowest) / 1e9, ThermalPolicy.name(ProcessInfo.processInfo.thermalState)))
+        // The same questions reading the whole prompt each time, for comparison with the run above, which
+        // reused the instructions after the first answer. Run second, so a warmer phone counts against it.
+        var whole = GenerationConfig.answers
+        whole.reusesPromptPrefix = false
+        var wholeStats: [LLMStats] = []
+        for question in Self.questions {
+            wholeStats.append(try await better.engine.answer(
+                [.system(Retrieval.instructions(for: better.engine.stepHabit)), .user(Self.prompt(for: question))],
+                config: whole) { _ in })
+        }
+        LLMLog.note(String(
+            format: "benchmark %@ prompt reuse: median first token %.2f s reusing %d tokens, %.2f s reading all",
+            BetterModel.displayName, median(all.map(\.secondsToFirstToken)),
+            Int(median(all.map { Double($0.reusedPromptTokens) })), median(wholeStats.map(\.secondsToFirstToken))))
         // The ship criteria: memory stays well clear of the limit, and answers start quickly.
         #expect(lowest > 500_000_000)
         #expect(median(all.map(\.secondsToFirstToken)) < 5)
     }
+}
+
+/// The Xcode-build model download against the real Hugging Face, stopped partway and started again. Uses the
+/// 335 MB test model so it runs in a minute or two on Wi-Fi. Device only, like the rest of this file: it needs
+/// the network, which CI's simulator run shouldn't depend on.
+@Suite(.enabled(if: runningOnDevice, "needs the network; runs with the device tests"), .serialized)
+struct HubModelDownloadDeviceTests {
+    @Test(.timeLimit(.minutes(10))) func resumesARealDownloadAfterItStops() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "hub-device-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let hub = HubModelDownload(repo: "mlx-community/Qwen3-0.6B-4bit",
+                                   revision: "73e3e38d981303bc594367cd910ea6eb48349da8", root: root)
+        let reached = Flag()
+        let first = Task { try await hub.run { if $0 > 0.3 { reached.set() } } }
+        while !reached.isSet { try await Task.sleep(for: .milliseconds(100)) }
+        first.cancel()
+        await #expect(throws: CancellationError.self) { try await first.value }
+
+        let part = hub.folder.appending(path: "model.safetensors.part")
+        let kept = try #require(try FileManager.default.attributesOfItem(atPath: part.path)[.size] as? NSNumber).int64Value
+        #expect(kept > 50_000_000)
+
+        let fractions = Fractions()
+        let folder = try await hub.run { fractions.append($0) }
+        #expect(hub.isComplete)
+        // It started from what was kept, not from zero.
+        #expect((fractions.values.first ?? 0) > 0.25)
+        let weights = try FileManager.default.attributesOfItem(atPath: folder.appending(path: "model.safetensors").path)
+        #expect((weights[.size] as? NSNumber)?.int64Value == 335_450_584)
+    }
+}
+
+private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    var isSet: Bool { lock.withLock { value } }
+    func set() { lock.withLock { value = true } }
+}
+
+private final class Fractions: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _values: [Double] = []
+    var values: [Double] { lock.withLock { _values } }
+    func append(_ value: Double) { lock.withLock { _values.append(value) } }
 }

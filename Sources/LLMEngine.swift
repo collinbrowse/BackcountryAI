@@ -12,12 +12,51 @@ struct GenerationConfig: Sendable, Equatable {
     /// The most tokens the model holds at once: instructions, prompt and answer together. It is also the size
     /// of the key-value cache, which is what grows in memory while an answer is written.
     var contextTokens = 4096
+    /// Keep the model's state after the instructions and reuse it for the next prompt that starts the same way,
+    /// so the instructions aren't read again on every answer. Engines that can't do this ignore it.
+    var reusesPromptPrefix = true
 
     /// Scout's answers.
     static let answers = GenerationConfig()
 
     /// Room for the instructions and prompt once the answer's share is set aside.
     var promptTokenLimit: Int { max(0, contextTokens - maxTokens) }
+}
+
+/// Decides how much of a prompt the model can skip reading because an earlier prompt started the same way.
+///
+/// The Better answers model (Qwen 3.5) mixes attention layers with linear-attention layers whose state can't be
+/// rewound, so a saved state is only usable when the new prompt starts with exactly the tokens it holds. The
+/// state is saved at the end of the instructions: everything before the last message's text.
+enum PromptPrefix {
+    /// Fewer tokens than this aren't worth keeping a copy of the model's state for.
+    static let minimumTokens = 64
+
+    enum Plan: Equatable {
+        /// Start from the saved state and read only the tokens after its first `count`.
+        case reuse(count: Int)
+        /// Read the first `count` tokens, save the state, then read the rest from it.
+        case save(count: Int)
+        /// Read the whole prompt.
+        case readAll
+    }
+
+    /// - Parameters:
+    ///   - saved: the tokens behind the saved state, if there is one.
+    ///   - boundary: how many tokens the prompt shares with the same messages with the last one left empty.
+    static func plan(prompt: [Int], saved: [Int]?, boundary: Int) -> Plan {
+        // At least one token has to be read, to get the first token of the answer.
+        if let saved, saved.count >= minimumTokens, saved.count < prompt.count, prompt.starts(with: saved) {
+            return .reuse(count: saved.count)
+        }
+        let count = min(boundary, prompt.count - 1)
+        return count >= minimumTokens ? .save(count: count) : .readAll
+    }
+
+    /// How many tokens two prompts share from the start.
+    static func sharedLength(_ a: [Int], _ b: [Int]) -> Int {
+        zip(a, b).prefix { $0 == $1 }.count
+    }
 }
 
 struct LLMMessage: Sendable, Equatable {
@@ -33,6 +72,8 @@ struct LLMMessage: Sendable, Equatable {
 struct LLMStats: Sendable, Equatable {
     enum StopReason: String, Sendable { case endOfTurn, maxTokens, stopSequence, cancelled }
     var promptTokens = 0
+    /// Of `promptTokens`, how many came from the saved state of an earlier prompt instead of being read again.
+    var reusedPromptTokens = 0
     var answerTokens = 0
     var secondsToFirstToken: Double = 0
     var promptTokensPerSecond: Double = 0
@@ -124,9 +165,10 @@ extension LLMEngine {
         }
         try Task.checkCancellation()
         LLMLog.note(String(
-            format: "%@: first token %.2f s, %.1f tokens/s, %d prompt + %d answer tokens, %.1f s in all, ended by %@, "
-                + "footprint %.2f GB, thermal %@",
-            name, stats.secondsToFirstToken, stats.tokensPerSecond, stats.promptTokens, stats.answerTokens,
+            format: "%@: first token %.2f s, %.1f tokens/s, %d prompt (%d reused) + %d answer tokens, %.1f s in all, "
+                + "ended by %@, footprint %.2f GB, thermal %@",
+            name, stats.secondsToFirstToken, stats.tokensPerSecond, stats.promptTokens, stats.reusedPromptTokens,
+            stats.answerTokens,
             Date().timeIntervalSince(started), stats.stopReason.rawValue, MemoryProbe.footprintGB,
             ThermalPolicy.name(ProcessInfo.processInfo.thermalState)))
         return stats
