@@ -19,6 +19,7 @@ struct ChatView: View {
     @State private var confetti = 0
     @State private var sent = 0
     @State private var scroll = ScrollOffset()
+    @State private var voice = VoiceInput.shared
     @FocusState private var focused: Bool
 
     @AppStorage(Readiness.askedKey) private var asked = false
@@ -57,6 +58,7 @@ struct ChatView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 8) {
                     if !peek.isEmpty && trimmed.count >= 2 { peekStrip.transition(.move(edge: .bottom).combined(with: .opacity)) }
+                    if let problem = voiceProblem { voiceBanner(problem).transition(.move(edge: .bottom).combined(with: .opacity)) }
                     composer
                 }
                 .animation(.bouncy, value: peek.isEmpty || trimmed.count < 2)
@@ -86,6 +88,12 @@ struct ChatView: View {
         .task(id: scenePhase) { await watchAI() }
         .onChange(of: scenePhase, initial: true) { if scenePhase == .active { BetterModel.shared.warmUp() } }
         .task(id: trimmed) { await searchPeek() }
+        // Get the dictation model while there's a connection, so voice input works offline later.
+        .task { await VoiceInput.prepare() }
+        // Their words appear in the field as they speak.
+        .onChange(of: voice.text) { _, said in if voice.isActive { draft = said } }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { voice.cancel() } }
+        .sensoryFeedback(.start, trigger: voice.state == .listening) { _, on in on }
         .onChange(of: router.pending, initial: true) {
             if let q = router.pending {
                 router.pending = nil
@@ -351,7 +359,7 @@ struct ChatView: View {
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            TextField(isEmpty ? "Describe what's happening…" : "Ask a follow-up…", text: $draft, axis: .vertical)
+            TextField(voicePrompt ?? (isEmpty ? "Describe what's happening…" : "Ask a follow-up…"), text: $draft, axis: .vertical)
                 .lineLimit(1...5)
                 .focused($focused)
                 .submitLabel(.send)
@@ -359,12 +367,30 @@ struct ChatView: View {
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 18).padding(.vertical, 13)
                 .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 25))
-            if assistant.isBusy {
+            if voice.isActive {
+                Button { voice.state == .listening ? voice.stop() : voice.cancel() } label: {
+                    Image(systemName: voice.state == .listening ? "arrow.up" : "xmark")
+                        .font(.headline.weight(.bold)).foregroundStyle(.white)
+                        .frame(width: 48, height: 48).background(Theme.danger, in: .circle)
+                        .overlay { ListeningRing(active: voice.state == .listening) }
+                }
+                .accessibilityLabel(voice.state == .listening ? "Send now" : "Cancel voice input")
+                .transition(.scale.combined(with: .opacity))
+            } else if assistant.isBusy {
                 Button { assistant.stop() } label: {
                     Image(systemName: "stop.fill").font(.headline).foregroundStyle(.white)
                         .frame(width: 48, height: 48).background(Theme.ink, in: .circle)
                 }
                 .accessibilityLabel("Stop")
+                .transition(.scale.combined(with: .opacity))
+            } else if trimmed.isEmpty {
+                Button { listen() } label: {
+                    Image(systemName: "mic.fill").font(.headline.weight(.bold)).foregroundStyle(.white)
+                        .frame(width: 48, height: 48).background(Theme.accentGradient, in: .circle)
+                        .shadow(color: Theme.accent.opacity(0.4), radius: 8, y: 3)
+                }
+                .accessibilityLabel("Ask by voice")
+                .accessibilityIdentifier("composer.voice")
                 .transition(.scale.combined(with: .opacity))
             } else {
                 Button { send(trimmed) } label: {
@@ -383,7 +409,45 @@ struct ChatView: View {
         .buttonStyle(SquishyButtonStyle(scale: 0.88))
         .animation(.bouncy, value: assistant.isBusy)
         .animation(.bouncy, value: trimmed.isEmpty)
+        .animation(.bouncy, value: voice.isActive)
         .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 8)
+    }
+
+    // MARK: Voice
+
+    /// What the empty field says while voice input is getting ready or listening.
+    private var voicePrompt: String? {
+        switch voice.state {
+        case .starting(let what): what
+        case .listening: "Listening… pause when you're done"
+        case .finishing: "Writing it down…"
+        case .idle, .unavailable: nil
+        }
+    }
+
+    private var voiceProblem: String? {
+        if case .unavailable(let message) = voice.state { message } else { nil }
+    }
+
+    private func voiceBanner(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "mic.slash.fill").foregroundStyle(Theme.danger)
+            Text(message).font(.footnote).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, alignment: .leading)
+            Button { withAnimation(.bouncy) { voice.dismissProblem() } } label: {
+                Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Theme.inkSoft)
+            }
+            .accessibilityLabel("Dismiss")
+        }
+        .padding(12)
+        .glassEffect(.regular, in: .rect(cornerRadius: 16))
+        .padding(.horizontal, 16)
+    }
+
+    private func listen() {
+        guard !assistant.isBusy else { return }
+        focused = false
+        draft = ""
+        voice.start { said in send(said) }
     }
 
     // MARK: Actions
@@ -488,4 +552,21 @@ struct Downloads {
     }
 
     var stoppedText: String { stopped == 1 ? "1 download stopped" : "\(stopped) downloads stopped" }
+}
+
+/// Rings pulsing out from the voice button while it listens.
+private struct ListeningRing: View {
+    let active: Bool
+    @State private var pulse = false
+
+    var body: some View {
+        Circle()
+            .stroke(Theme.danger.opacity(active ? 0.5 : 0), lineWidth: 3)
+            .scaleEffect(pulse ? 1.45 : 1)
+            .opacity(pulse ? 0 : 1)
+            .animation(active ? .easeOut(duration: 1.1).repeatForever(autoreverses: false) : .default, value: pulse)
+            .onAppear { pulse = active }
+            .onChange(of: active) { _, on in pulse = on }
+            .accessibilityHidden(true)
+    }
 }
