@@ -108,8 +108,10 @@ memory) does not fit. 12 GB iPhones are untested.
 - MLX holds the weights in memory whole; it does not memory-map them.
 - The model's state after the instructions is kept between answers (`PromptPrefix`, `SavedPrefix`, about
   50–70 MB) and freed with the model, so each answer reads only the article excerpts and the question. On an
-  M1 Max with the real instructions, 454 of a 781-token prompt were reused and the first token came in 0.52 s
-  instead of 1.13 s. Qwen 3.5's linear-attention layers can't be rewound, so the saved state is only used when a
+  iPhone 17 (2026-12-09, `ShippedModelBenchmark`, six questions each way), 454 of a ~1,250-token prompt were
+  reused and the median first token came in **1.91 s instead of 3.10 s**; peak app memory 3.58 GB, lowest free
+  2.86 GB, writing speed unchanged at about 22.5 tokens/s. (The run without reuse went second and its last two
+  answers ran a little slower, about 3.8 s to the first token, as the phone warmed.) Qwen 3.5's linear-attention layers can't be rewound, so the saved state is only used when a
   prompt starts with exactly its tokens; an emergency or a medicine question changes the instructions and saves
   a new one. The wording can differ slightly from reading the whole prompt (a near-tie between two tokens).
 - 8-bit keys and values aren't used: only 8 of the model's 32 layers keep them (about 32 KB a token, 128 MB at

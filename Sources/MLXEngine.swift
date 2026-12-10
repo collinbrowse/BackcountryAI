@@ -195,10 +195,11 @@ actor MLXEngine: LLMEngine {
                 // Leaving the loop ends the stream, which stops the model.
                 if filter.stopped { break events }
             case .info(let info):
-                // The library counts only the tokens it read, so the reused ones are added back.
-                // A state saved by this answer was read just now, so it doesn't count as reused.
-                stats.reusedPromptTokens = newPrefix == nil ? start?.tokens.count ?? 0 : 0
-                stats.promptTokens = info.promptTokenCount + stats.reusedPromptTokens
+                // The library counts only the tokens after the saved state, so those are added back. A state
+                // saved by this answer was read just now, so it doesn't count as reused.
+                let skipped = start?.tokens.count ?? 0
+                stats.promptTokens = info.promptTokenCount + skipped
+                stats.reusedPromptTokens = newPrefix == nil ? skipped : 0
                 stats.answerTokens = info.generationTokenCount
                 stats.promptTokensPerSecond = info.promptTokensPerSecond
                 stats.tokensPerSecond = info.tokensPerSecond
